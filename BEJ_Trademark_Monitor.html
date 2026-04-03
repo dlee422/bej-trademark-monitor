@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BEJ Sports — Trademark Monitor</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; padding: 2rem; }
+  .container { max-width: 900px; margin: 0 auto; }
+  .header { background: #fff; border-radius: 12px; padding: 1.5rem 2rem; margin-bottom: 1.5rem; border: 1px solid #e5e5e5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  .header-left h1 { font-size: 20px; font-weight: 600; color: #1a1a1a; }
+  .header-left p { font-size: 13px; color: #777; margin-top: 3px; }
+  .btn { background: #1a1a1a; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background 0.15s; }
+  .btn:hover { background: #333; }
+  .btn:disabled { background: #999; cursor: not-allowed; }
+  .last-check { font-size: 12px; color: #999; margin-top: 4px; }
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+  .metric { background: #fff; border-radius: 10px; padding: 1rem 1.25rem; border: 1px solid #e5e5e5; }
+  .metric-label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .metric-value { font-size: 26px; font-weight: 600; color: #1a1a1a; }
+  .metric-value.warn { color: #c27b00; }
+  .metric-value.danger { color: #c0392b; }
+  .metric-value.good { color: #27ae60; }
+  .progress-wrap { background: #fff; border-radius: 10px; padding: 1rem 1.25rem; border: 1px solid #e5e5e5; margin-bottom: 1.5rem; display: none; }
+  .progress-label { font-size: 13px; color: #555; margin-bottom: 8px; }
+  .progress-bar { height: 6px; background: #f0f0f0; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #1a1a1a; border-radius: 3px; transition: width 0.3s ease; width: 0%; }
+  .section-label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-bottom: 10px; }
+  .mark-list { display: flex; flex-direction: column; gap: 10px; }
+  .mark-card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 1rem 1.25rem; transition: border-color 0.2s; }
+  .mark-card.status-changed { border-color: #f39c12; border-width: 2px; }
+  .mark-card.owner-changed { border-color: #c0392b; border-width: 2px; }
+  .mark-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .mark-name { font-size: 15px; font-weight: 600; color: #1a1a1a; }
+  .mark-serial { font-size: 12px; color: #999; font-family: 'Courier New', monospace; margin-left: 8px; }
+  .badges { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .badge-live { background: #d4edda; color: #155724; }
+  .badge-dead { background: #f8d7da; color: #721c24; }
+  .badge-registered { background: #cce5ff; color: #004085; }
+  .badge-abandoned { background: #fff3cd; color: #856404; }
+  .badge-cancelled { background: #fff3cd; color: #856404; }
+  .badge-unknown { background: #f0f0f0; color: #666; }
+  .mark-meta { display: flex; gap: 20px; flex-wrap: wrap; font-size: 12px; color: #777; margin-bottom: 10px; }
+  .mark-meta strong { color: #333; font-weight: 500; display: block; font-size: 13px; }
+  .owner-row { font-size: 12px; color: #777; padding-top: 10px; border-top: 1px solid #f0f0f0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .owner-name { font-size: 13px; font-weight: 500; }
+  .owner-bej { color: #27ae60; }
+  .owner-other { color: #c0392b; }
+  .owner-unknown { color: #999; font-style: italic; font-weight: 400; }
+  .change-banner { margin-top: 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+  .change-status { background: #fff8e6; color: #856404; border: 1px solid #f0c040; }
+  .change-owner { background: #fdf0f0; color: #721c24; border: 1px solid #f5c6cb; }
+  .uspto-link { font-size: 12px; color: #555; text-decoration: none; border: 1px solid #ddd; border-radius: 5px; padding: 2px 7px; margin-left: 6px; }
+  .uspto-link:hover { background: #f5f5f5; color: #1a1a1a; }
+  .alert-box { background: #fdf0f0; border: 1px solid #f5c6cb; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: none; }
+  .alert-box h3 { font-size: 14px; font-weight: 600; color: #721c24; margin-bottom: 4px; }
+  .alert-box p { font-size: 13px; color: #721c24; }
+  .footer { margin-top: 2rem; font-size: 11px; color: #bbb; text-align: center; }
+  @media (max-width: 600px) { body { padding: 1rem; } .header { flex-direction: column; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-left">
+      <h1>BEJ Sports — Trademark Monitor</h1>
+      <p>USPTO status &amp; ownership tracker &middot; BEJ Sports LLC (California)</p>
+      <div class="last-check" id="lastCheck">Never checked — click the button to run your first check</div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+      <button class="btn" id="checkBtn" onclick="checkAll()">Check USPTO now</button>
+    </div>
+  </div>
+
+  <div class="alert-box" id="alertBox">
+    <h3>⚠ Changes detected since last check</h3>
+    <p id="alertText"></p>
+  </div>
+
+  <div class="summary">
+    <div class="metric"><div class="metric-label">Total marks</div><div class="metric-value" id="totalCount">12</div></div>
+    <div class="metric"><div class="metric-label">Live</div><div class="metric-value good" id="liveCount">—</div></div>
+    <div class="metric"><div class="metric-label">Dead</div><div class="metric-value" id="deadCount">—</div></div>
+    <div class="metric"><div class="metric-label">Status changes</div><div class="metric-value warn" id="statusChanges">—</div></div>
+    <div class="metric"><div class="metric-label">Ownership changes</div><div class="metric-value danger" id="ownerChanges">—</div></div>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-label" id="progressLabel">Starting check…</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <div class="section-label">All marks</div>
+  <div class="mark-list" id="markList"></div>
+
+  <div class="footer">
+    Data from USPTO TSDR API (status) and USPTO Assignment Search API (ownership) &middot;
+    USPTO records may lag real-world events by a few weeks &middot;
+    Last built for BEJ Sports LLC
+  </div>
+</div>
+
+<script>
+const MARKS = [
+  { name: "STREET CARVER", serial: "98228735", cls: "028", desc: "Toy scooters", defStatus: "DEAD", defDisp: "ABANDONED" },
+  { name: "STREET CARVER", serial: "98228736", cls: "012", desc: "Electrically-powered motor scooters; Non-motorized push scooters", defStatus: "DEAD", defDisp: "ABANDONED" },
+  { name: "GOMO",          serial: "87837894", cls: "012, 028", desc: "Non-motorized push scooters; Push scooters", defStatus: "LIVE", defDisp: "REGISTERED" },
+  { name: "FUZION",        serial: "90295313", cls: "012", desc: "Non-motorized push scooters", defStatus: "LIVE", defDisp: "REGISTERED" },
+  { name: "ARCADE",        serial: "87837926", cls: "012", desc: "Non-motorized push scooters; push scooters", defStatus: "DEAD", defDisp: "CANCELLED" },
+  { name: "Z (logo)",      serial: "90533406", cls: "012", desc: "Non-motorized push scooters; Push scooters", defStatus: "LIVE", defDisp: "REGISTERED" },
+  { name: "A (logo)",      serial: "90535356", cls: "012, 028", desc: "Non-motorized push scooters; Push scooters", defStatus: "LIVE", defDisp: "REGISTERED" },
+  { name: "FUZION PRO",    serial: "97069720", cls: "012", desc: "Non-motorized push scooters; Push scooters", defStatus: "LIVE", defDisp: "REGISTERED" },
+  { name: "GOMO (logo)",   serial: "90561855", cls: "012, 028", desc: "Bicycles; Non-motorized push scooters", defStatus: "LIVE", defDisp: "REGISTERED" },
+  { name: "ARCADE",        serial: "88780933", cls: "028", desc: "Skateboard decks; Skateboard wheels; Skateboards", defStatus: "LIVE", defDisp: "REGISTERED" },
+  { name: "NEXTSPORT",     serial: "88008076", cls: "012, 028", desc: "Non-motorized push scooters; Push scooters", defStatus: "LIVE", defDisp: "REGISTERED" },
+  { name: "CITYGLIDE",     serial: "88051881", cls: "012", desc: "Non-motorized push scooters; Push scooters", defStatus: "LIVE", defDisp: "REGISTERED" },
+];
+
+const BEJ = /BEJ\s*SPORTS/i;
+const SNAP_KEY = "bej_trademark_snapshot_v2";
+
+function loadSnap() { try { return JSON.parse(localStorage.getItem(SNAP_KEY) || "{}"); } catch { return {}; } }
+function saveSnap(s) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(s)); } catch {} }
+
+function badgeClass(v) {
+  if (!v) return "badge-unknown";
+  const u = v.toUpperCase();
+  if (u === "LIVE") return "badge-live";
+  if (u === "DEAD") return "badge-dead";
+  if (u.includes("REGIST")) return "badge-registered";
+  if (u.includes("ABANDON")) return "badge-abandoned";
+  if (u.includes("CANCEL")) return "badge-cancelled";
+  return "badge-unknown";
+}
+
+async function fetchStatus(serial) {
+  try {
+    const r = await fetch(`https://tsdrapi.uspto.gov/ts/cd/casestatus/sn${serial}/info.json`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    const content = (d?.transactionContentBag?.transactionContent || [])[0] || {};
+    const raw = ((content.statusLabel || content.caseStatusDescr || "")).toUpperCase();
+    let status = "UNKNOWN", disposition = "";
+    if (raw.includes("REGIST")) { status = "LIVE"; disposition = "REGISTERED"; }
+    else if (raw.includes("LIVE")) { status = "LIVE"; }
+    else if (raw.includes("ABANDON")) { status = "DEAD"; disposition = "ABANDONED"; }
+    else if (raw.includes("CANCEL")) { status = "DEAD"; disposition = "CANCELLED"; }
+    else if (raw.includes("DEAD")) { status = "DEAD"; }
+    return { status, disposition };
+  } catch { return null; }
+}
+
+async function fetchOwner(serial) {
+  try {
+    const r = await fetch(`https://assignments.uspto.gov/assignments/q?qt=sn&serial-no=${serial}&output=json`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    const list = d?.assignments?.assignment;
+    if (!list) return null;
+    const assignments = Array.isArray(list) ? list : [list];
+    const last = assignments[assignments.length - 1];
+    const assignees = last?.assignees?.assignee;
+    if (!assignees) return null;
+    const a = Array.isArray(assignees) ? assignees[0] : assignees;
+    return (a?.name || a?.["assignee-name"] || "").trim() || null;
+  } catch { return null; }
+}
+
+function renderMarks(data) {
+  const snap = loadSnap();
+  const newSnap = {};
+  let liveC = 0, deadC = 0, statusC = 0, ownerC = 0;
+  const alerts = [];
+
+  const html = MARKS.map(m => {
+    const r = data[m.serial] || {};
+    const status = r.status || m.defStatus;
+    const disp = r.disposition || m.defDisp;
+    const owner = r.owner || null;
+    const isBEJ = !owner || BEJ.test(owner);
+
+    if (status === "LIVE") liveC++; else deadC++;
+
+    const snapKey = `${status}|${disp}|${owner || ""}`;
+    const prev = snap[m.serial];
+    let statusChanged = false, ownerChanged = false, prevOwner = "";
+
+    if (prev) {
+      const [ps, pd, po] = prev.split("|");
+      if (ps !== status || pd !== disp) { statusChanged = true; statusC++; alerts.push(`${m.name} status changed`); }
+      if (po && owner && po !== owner) { ownerChanged = true; ownerC++; prevOwner = po; alerts.push(`${m.name} ownership changed to ${owner}`); }
+    }
+    newSnap[m.serial] = snapKey;
+
+    const cardClass = ownerChanged ? "owner-changed" : statusChanged ? "status-changed" : "";
+    const usptoUrl = `https://tsdr.uspto.gov/#caseNumber=${m.serial}&caseSearchType=US_APPLICATION&caseType=DEFAULT&searchType=statusSearch`;
+    const assignUrl = `https://assignments.uspto.gov/assignments/q?qt=sn&serial-no=${m.serial}`;
+
+    let ownerHTML = "";
+    if (owner) {
+      ownerHTML = `<span class="owner-name ${isBEJ ? 'owner-bej' : 'owner-other'}">${owner}</span>`;
+    } else {
+      ownerHTML = `<span class="owner-name owner-unknown">BEJ Sports LLC (no assignments on record — original applicant)</span>`;
+    }
+
+    return `<div class="mark-card ${cardClass}">
+      <div class="mark-top">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">
+          <span class="mark-name">${m.name}</span>
+          <span class="mark-serial">#${m.serial}</span>
+          <a class="uspto-link" href="${usptoUrl}" target="_blank">Status ↗</a>
+          <a class="uspto-link" href="${assignUrl}" target="_blank">Assignments ↗</a>
+        </div>
+        <div class="badges">
+          <span class="badge ${badgeClass(status)}">${status}</span>
+          ${disp ? `<span class="badge ${badgeClass(disp)}">${disp}</span>` : ""}
+        </div>
+      </div>
+      <div class="mark-meta">
+        <span><span>Class</span><strong>IC ${m.cls}</strong></span>
+        <span><span>Goods &amp; services</span><strong style="max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.desc}</strong></span>
+      </div>
+      <div class="owner-row">
+        <span>Owner on record:</span>
+        ${ownerHTML}
+      </div>
+      ${statusChanged ? `<div class="change-banner change-status">⚡ Status changed since last check</div>` : ""}
+      ${ownerChanged ? `<div class="change-banner change-owner">🚨 Ownership changed — previous owner: <strong>${prevOwner}</strong></div>` : ""}
+    </div>`;
+  }).join("");
+
+  saveSnap(newSnap);
+  document.getElementById("markList").innerHTML = html;
+  document.getElementById("liveCount").textContent = liveC || "—";
+  document.getElementById("deadCount").textContent = deadC || "—";
+  document.getElementById("statusChanges").textContent = statusC || "None";
+  document.getElementById("ownerChanges").textContent = ownerC || "None";
+
+  const alertBox = document.getElementById("alertBox");
+  if (alerts.length) {
+    alertBox.style.display = "block";
+    document.getElementById("alertText").textContent = alerts.join(" · ");
+  } else {
+    alertBox.style.display = "none";
+  }
+}
+
+async function checkAll() {
+  const btn = document.getElementById("checkBtn");
+  const pw = document.getElementById("progressWrap");
+  const pf = document.getElementById("progressFill");
+  const pl = document.getElementById("progressLabel");
+  btn.disabled = true;
+  btn.textContent = "Checking…";
+  pw.style.display = "block";
+
+  const results = {};
+  for (let i = 0; i < MARKS.length; i++) {
+    const m = MARKS[i];
+    pl.textContent = `Checking ${m.name} (${m.serial})…`;
+    pf.style.width = Math.round((i / MARKS.length) * 100) + "%";
+    const [statusData, ownerData] = await Promise.all([fetchStatus(m.serial), fetchOwner(m.serial)]);
+    results[m.serial] = { ...(statusData || { status: m.defStatus, disposition: m.defDisp }), owner: ownerData };
+  }
+
+  pf.style.width = "100%";
+  pl.textContent = "Done!";
+  setTimeout(() => { pw.style.display = "none"; pf.style.width = "0%"; }, 800);
+
+  const now = new Date();
+  document.getElementById("lastCheck").textContent =
+    `Last checked: ${now.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' })} at ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+  renderMarks(results);
+  btn.disabled = false;
+  btn.textContent = "Check USPTO now";
+}
+
+renderMarks({});
+</script>
+</body>
+</html>
